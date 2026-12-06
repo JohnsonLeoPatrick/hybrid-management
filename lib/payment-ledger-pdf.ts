@@ -17,10 +17,13 @@ export function createPaymentLedgerPdf(data:PaymentExport,fonts:InvoiceFonts){
  doc.setFont('GoogleSans','bold');doc.setTextColor('#181818');
  doc.text(`${data.rows.length} payment records    |    Total recorded: RM ${data.total.toFixed(2)}`,14,summaryY);
  doc.setFont('GoogleSans','normal');doc.setFontSize(9);
- const widths=[45,36,24,25,30,36,25,48];
+ const widths=[34,32,23,24,33,31,22,26,44];
  // Keep each table row shorter than a page. Auto-splitting very tall rows can lose other cells' wrapped text.
  const body=data.rows.flatMap(row=>{
-  const values=[`${row.Member}\n${row['Member ID']}`,row.Membership,row['Amount (RM)'].toFixed(2),row['Payment date'],row.Method,row.Reference,row.Status,row.Notes];
+  const method=row['Cash amount (RM)']!==null&&row['Online amount (RM)']!==null
+   ? `${row.Method}\nCash RM ${row['Cash amount (RM)'].toFixed(2)}\nOnline RM ${row['Online amount (RM)'].toFixed(2)}`
+   : row.Method;
+  const values=[`${row.Member}\n${row['Member ID']||''}`,row.Membership,row['Amount (RM)'].toFixed(2),row['Payment date'],method,row.Reference,row.Status,row['Receipt number'],row.Notes];
   const lines:string[][]=values.map((value,index)=>doc.splitTextToSize(value||'',widths[index]-6));
   const parts=Math.max(1,Math.ceil(Math.max(...lines.map(value=>value.length))/16));
   return Array.from({length:parts},(_,part)=>lines.map((value,index)=>{
@@ -30,11 +33,11 @@ export function createPaymentLedgerPdf(data:PaymentExport,fonts:InvoiceFonts){
  });
  autoTable(doc,{
   startY:summaryY+9,margin:{top:22,right:14,bottom:18,left:14},theme:'striped',rowPageBreak:'avoid',
-  head:[['MEMBER','MEMBERSHIP','AMOUNT (RM)','DATE','METHOD','REFERENCE','STATUS','NOTES']],
+  head:[['MEMBER','MEMBERSHIP','AMOUNT (RM)','DATE','METHOD','REFERENCE','STATUS','RECEIPT NO.','NOTES']],
   body,
   styles:{font:'GoogleSans',fontSize:9,cellPadding:3,textColor:'#242424',overflow:'linebreak',valign:'top'},
   headStyles:{fillColor:'#f0c92c',textColor:'#181818',fontStyle:'bold',fontSize:8},
-  columnStyles:{0:{cellWidth:45},1:{cellWidth:36},2:{cellWidth:24,halign:'right'},3:{cellWidth:25},4:{cellWidth:30},5:{cellWidth:36},6:{cellWidth:25},7:{cellWidth:48}},
+  columnStyles:Object.fromEntries(widths.map((cellWidth,index)=>[index,{cellWidth,...(index===2?{halign:'right' as const}:{})}])),
   didDrawPage:({pageNumber})=>{
    if(pageNumber>1){doc.setFont('GoogleSans','bold');doc.setFontSize(11);doc.setTextColor('#181818');doc.text('HYBRID / Payment ledger (continued)',14,14);}
   },

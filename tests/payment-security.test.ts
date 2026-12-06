@@ -135,3 +135,69 @@ test('payment RLS requires an approved password and a live, unexpired Auth sessi
   await assert.rejects(pg.exec('select public.payment_access()'),/permission denied/);
  } finally { await pg.close(); }
 });
+
+test('staff can use Payments with a live login while Reports and downloads require an admin password', async () => {
+ const pg=new PGlite({extensions:{pgcrypto}});
+ const admin='00000000-0000-0000-0000-000000000001';
+ const staff='00000000-0000-0000-0000-000000000002';
+ const adminSid='00000000-0000-0000-0000-000000000011';
+ const staffSid='00000000-0000-0000-0000-000000000012';
+ const otherSid='00000000-0000-0000-0000-000000000013';
+ const password='test-reports-password';
+ try {
+  await pg.exec(`create role authenticated;create role anon;create schema auth;
+   create table auth.users(id uuid primary key);
+   create table auth.sessions(id uuid primary key,user_id uuid references auth.users(id));
+   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+   create function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('session_id',nullif(current_setting('request.jwt.claim.session_id',true),'')) $$;
+   create function public.staff_access() returns boolean language sql stable as $$ select coalesce(current_setting('test.staff_unlocked',true)='yes',false) $$;`);
+  for(const file of [
+   'schema.sql','002_academy_pricing.sql','006_payment_security.sql',
+   'migrations/20261024091149_payment_section_scope.sql',
+   'migrations/20261206175633_reports_and_ledger_access.sql',
+  ])await pg.exec(await readFile(`supabase/${file}`,'utf8'));
+  await pg.exec(`insert into auth.users values('${admin}'),('${staff}');
+   insert into auth.sessions values('${adminSid}','${admin}'),('${staffSid}','${staff}'),('${otherSid}','${admin}');
+   insert into staff(id,name,email,role,"branchId") values('${admin}','Admin','admin@example.com','SUPER ADMIN','dd'),('${staff}','Staff','staff@example.com','STAFF','dd');
+   set request.jwt.claim.sub='${admin}';
+   insert into members(id,name,"branchId") values('member','Member','dd');
+   insert into memberships(id,"memberId","planId",start,expiry) values('membership','member','hybrid-boxing','2026-01-01','2026-02-01');
+   insert into payments(id,"memberId","membershipId",amount,date,method,status) values('payment','member','membership',10,'2026-01-01','Cash','Paid');
+   set role authenticated;`);
+  const login=(id:string,sid:string)=>pg.exec(`set request.jwt.claim.sub='${id}';set request.jwt.claim.session_id='${sid}';`);
+  const allowed=async(sql:string,args:unknown[]=[]) => (await pg.query<{ok:boolean}>(`select ${sql} as ok`,args)).rows[0].ok;
+  const verify=(value:string,download=false)=>allowed('public.verify_reports_password($1,$2)',[value,download]);
+  await login(admin,adminSid);
+  await assert.rejects(pg.query('select public.set_reports_password($1)',[password]),/Unlock Staff/);
+  await pg.exec("set test.staff_unlocked='yes'");
+  await pg.query('select public.set_reports_password($1)',[password]);
+  await login(staff,staffSid);
+  assert.equal(await allowed('public.payment_access()'),true);
+  assert.equal((await pg.query('select id from payments')).rows.length,1);
+  await assert.rejects(pg.query('select public.set_reports_password($1)',[password]),/super admin/);
+  assert.equal(await verify(password),false);
+  assert.equal(await verify(password,true),false);
+  await login(admin,adminSid);
+  assert.equal(await allowed('public.reports_access()'),false);
+  assert.equal(await verify(password,true),true);
+  assert.equal(await allowed('public.reports_access()'),false,'downloading does not unlock Reports');
+  for(let attempt=0;attempt<5;attempt++)assert.equal(await verify('wrong'),false);
+  assert.equal(await verify(password),false);
+  await pg.exec("reset role;update private.reports_attempts set locked_until=now()-interval '1 second';set role authenticated;");
+  assert.equal(await verify(password),true);
+  assert.equal(await allowed('public.reports_access()'),true);
+  await login(admin,otherSid);
+  assert.equal(await allowed('public.reports_access()'),false);
+  await login(admin,adminSid);
+  await pg.exec('select public.lock_reports()');
+  assert.equal(await allowed('public.reports_access()'),false);
+  assert.equal(await verify(password),true);
+  await pg.query('select public.set_reports_password($1)',['rotated-password']);
+  assert.equal(await allowed('public.reports_access()'),false);
+  await pg.exec(`reset role;delete from auth.sessions where id='${adminSid}';set role authenticated;`);
+  assert.equal(await allowed('public.payment_access()'),false);
+  assert.equal(await verify('rotated-password',true),false);
+  await pg.exec('set role anon');
+  await assert.rejects(verify('rotated-password',true),/permission denied/);
+ }finally{await pg.close();}
+});

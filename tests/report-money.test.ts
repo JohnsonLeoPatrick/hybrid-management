@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { seed } from '../lib/seed';
 import { money } from '../lib/utils';
 import { toCents, sumMoney, durationPrice } from '../lib/money';
-import { reportPayments, collectedTotal } from '../lib/reports';
+import { reportPayments, collectedTotal, paymentSummary } from '../lib/reports';
 import { addMembershipSelections } from '../lib/memberships';
 
 test('currency retains every cent and sums integer sen',()=>{
@@ -34,4 +34,19 @@ test('two plans create separate exact payments; reports include only the chosen 
  next.memberships.push({...next.memberships[0],id:'future-renewal',planId:b.id,created:'2099-01-01'});
  assert.equal(collectedTotal(reportPayments(next,{branch:'all',plan:a.id,from:'',to:''})),170.75);
  assert.throws(()=>addMembershipSelections(db,member.id,[{planId:a.id,start:'2026-11-04',months:1,amount:1.005}],'Cash','Paid'),/2 decimal/);
+});
+
+test('reports total collected member and walk-in payments separately and together',()=>{
+ const db=seed(), member=db.members[0];
+ const plan=db.plans.find(plan=>plan.branchId===member.branchId && plan.active)!;
+ db.payments=[];
+ const next=addMembershipSelections(db,member.id,[{planId:plan.id,start:'2026-11-04',months:1,amount:20.25}],'Cash','Paid');
+ const [payment]=next.payments;
+ next.payments.push(
+  {...payment,id:'walk-in',memberId:null,membershipId:null,branchId:member.branchId,amount:10.15},
+  {...payment,id:'void',status:'Void',amount:500},
+ );
+ const filters={branch:member.branchId,plan:'all',from:payment.date,to:payment.date};
+ assert.deepEqual(paymentSummary(reportPayments(next,filters)),{members:20.25,walkIns:10.15,total:30.4});
+ assert.deepEqual(paymentSummary(reportPayments(next,{...filters,plan:plan.id})),{members:20.25,walkIns:0,total:20.25});
 });

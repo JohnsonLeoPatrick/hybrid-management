@@ -163,7 +163,7 @@
     },
     {
       "id": "1807771573",
-      "label": "Please provide further tails if you selected \"Yes\" to any questions above.",
+      "label": "Please provide further details if you selected \"Yes\" to any questions above.",
       "description": "",
       "type": 1,
       "required": false,

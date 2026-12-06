@@ -9,3 +9,4 @@
 .public-gym-check-in .join-success h1:focus { outline: none; }
 .public-gym-check-in .join-success .secondary { min-height: 48px; }
 .gym-check-in-qr .qr-display p { text-align: center; }
+.app .check-in-panel .check-in-selected .avatar { width: 64px; height: 64px; }

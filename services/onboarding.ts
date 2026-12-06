@@ -1,5 +1,6 @@
 import type { MembershipSelection } from '@/lib/memberships';
 import { toCents } from '@/lib/money';
+import { splitPaymentDetails } from '@/lib/payment-methods';
 import {validateTransactionDate} from '@/lib/transaction-dates';
 import { supabase } from '@/lib/supabase';
 import type { RegistrationDetails, RegistrationOptions, RegistrationRequest } from '@/types/onboarding';
@@ -27,9 +28,18 @@ export async function registrationRequests(branchId?: string) {
  if (error) throw new Error(errorMessage(error));
  return data as RegistrationRequest[];
 }
-export async function approveRegistration(id: string, selections: MembershipSelection[], method: string, status: string) {
- selections.forEach(selection=>{toCents(selection.amount);validateTransactionDate(selection.start,'Start date');});
- const { data, error } = await client().rpc('approve_registration_memberships', { request_id: id, selected_memberships: selections, payment_method: method, payment_status: status });
+export async function approveRegistration(id: string, selections: MembershipSelection[], method: string, status: string, reference = '', classIds: string[] = []) {
+ const payments=selections.map(({cash,online,...selection})=>{
+  toCents(selection.amount);
+  validateTransactionDate(selection.start,'Start date');
+  return selection.amount>0
+   ? {...selection,...splitPaymentDetails(method,status,selection.amount,reference,cash||'',online||'')}
+   : selection;
+ });
+ const approval = { request_id: id, selected_memberships: payments, payment_method: method, payment_status: status };
+ const { data, error } = await (classIds.length
+  ? client().rpc('approve_registration_with_classes', { ...approval, selected_classes: classIds })
+  : client().rpc('approve_registration_memberships', approval));
  if (error) throw new Error(errorMessage(error));
  return data as string;
 }

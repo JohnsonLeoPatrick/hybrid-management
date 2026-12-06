@@ -16,9 +16,23 @@ test('Excel export preserves the displayed subset, date order, decimals, and tex
  const sheet=reopened.Sheets.Payments;
  assert.equal(sheet.B3.v,'Hybrid DD');assert.equal(sheet.B5.v,2);assert.equal(sheet.D5.v,170.7);
  assert.equal(sheet.D8.t,'n');assert.equal(sheet.D8.v,0.2);assert.equal(sheet.D9.v,170.5);
- assert.equal(sheet.I9.v,'=SUM(A1:A2)');assert.equal(sheet.I9.f,undefined);
- assert.equal(sheet['!autofilter']?.ref,'A7:K9');
+ assert.equal(sheet.J9.v,'=SUM(A1:A2)');assert.equal(sheet.J9.f,undefined);
+ assert.equal(sheet['!autofilter']?.ref,'A7:N9');
  assert.equal(JSON.stringify(db),before);
+});
+
+test('Excel export sorts by receipt number and stores notes and split amounts in their own columns',()=>{
+ const db=seed();
+ const selected=[
+  {...db.payments[0],id:'later-receipt',date:'2026-12-05',receiptNumber:'BSD00010'},
+  {...db.payments[0],id:'first-receipt',date:'2026-12-06',receiptNumber:'BSD00002',notes:'Front desk',amount:10.3,cashAmount:0.1,onlineAmount:10.2},
+  {...db.payments[0],id:'no-receipt',date:'2026-12-07'},
+ ];
+ const data=buildPaymentExport(db,selected,'Hybrid BSD','2026-12-07');
+ const sheet=createPaymentWorkbook(data).Sheets.Payments;
+ assert.equal(sheet.I7.v,'Receipt number');assert.equal(sheet.I8.v,'BSD00002');assert.equal(sheet.I9.v,'BSD00010');
+ assert.equal(sheet.J8.v,'Front desk');assert.equal(sheet.M8.v,0.1);assert.equal(sheet.N8.v,10.2);
+ assert.deepEqual(data.rows.map(row=>row['Payment ID']),['first-receipt','later-receipt','no-receipt']);
 });
 
 test('payment ledger PDFs wrap long records and repeat headers without crossing page boundaries',async()=>{

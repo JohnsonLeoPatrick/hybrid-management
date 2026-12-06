@@ -27,7 +27,7 @@ export default function PublicGymCheckIn({token}:{token:string}) {
    {loading?<p role="status">Getting check-in ready…</p>:result?<>
     <CheckCircle2 size={58} aria-hidden="true"/>
     <h1 ref={heading} tabIndex={-1}>{result.status==='already_checked_in'?'Already checked in.':'You’re checked in.'}</h1>
-    <p>{result.status==='already_checked_in'?'Your gym visit is already recorded for today.':'Your gym visit has been recorded. Enjoy your training.'}</p>
+    <p>{result.status==='already_checked_in'?'Your gym visit is already recorded for today.':'Your gym visit has been recorded.'} Enjoy your workout.</p>
     <div className="renewal-preview">{branch} · <time dateTime={result.date}>{new Intl.DateTimeFormat('en-MY',{dateStyle:'long',timeZone:'Asia/Kuala_Lumpur'}).format(new Date(result.date+'T12:00:00+08:00'))}</time></div>
     <button className="secondary full" onClick={()=>{setResult(null);setError('');}}>Check in another member</button>
    </>:<>

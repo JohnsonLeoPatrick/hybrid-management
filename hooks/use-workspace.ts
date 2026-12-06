@@ -23,6 +23,7 @@ export function useWorkspace() {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [paymentUnlocked, setPaymentUnlocked] = useState(false);
+  const [reportsUnlocked, setReportsUnlocked] = useState(false);
   const [staffUnlocked, setStaffUnlocked] = useState(false);
   const [currentBranch,setCurrentBranch]=useState<string|null>(null);
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
@@ -41,6 +42,7 @@ export function useWorkspace() {
     setRole('STAFF');
     setDb(emptyDatabase());
     setPaymentUnlocked(false);
+    setReportsUnlocked(false);
     setStaffUnlocked(false);
     setCurrentBranch(null);
   }, []);
@@ -60,7 +62,7 @@ export function useWorkspace() {
       });
       if (!active.current || request !== sequence.current) return;
       if (workspace) {
-        const [access,staffAccess,branchAccess] = await Promise.all([supabase!.rpc('payment_access'),supabase!.rpc('staff_access'),supabase!.rpc('current_branch')]);
+        const [access,staffAccess,branchAccess,reportsAccess] = await Promise.all([supabase!.rpc('payment_access'),supabase!.rpc('staff_access'),supabase!.rpc('current_branch'),supabase!.rpc('reports_access')]);
         if (!active.current || request !== sequence.current) return;
         if(branchAccess.error)throw new Error('Branch access is unavailable. Please try again later.');
         if(beforeBranch!==branchAccess.data)throw new Error('The branch changed while loading. Please try again.');
@@ -68,6 +70,7 @@ export function useWorkspace() {
         const unlocked = !access.error && access.data === true;
         const staffAllowed = !staffAccess.error && staffAccess.data === true;
         setPaymentUnlocked(unlocked);
+        setReportsUnlocked(!reportsAccess.error && reportsAccess.data === true);
         setStaffUnlocked(staffAllowed);
         setDb({...branchAccess.data?workspace.db:{...emptyDatabase(),branches:workspace.db.branches,staff:workspace.db.staff},payments:unlocked&&branchAccess.data?workspace.db.payments:[],staff:staffAllowed?workspace.db.staff:workspace.db.staff.filter(person=>person.id===workspace.userId)});
         loaded.current=workspaceTables(requestedSection);
@@ -163,7 +166,7 @@ export function useWorkspace() {
     if (!user || !supabase) return;
     let cancelled = false;
     const check = async () => {
-      const [access,staffAccess,branchAccess] = await Promise.all([supabase!.rpc('payment_access'),supabase!.rpc('staff_access'),supabase!.rpc('current_branch')]);
+      const [access,staffAccess,branchAccess,reportsAccess] = await Promise.all([supabase!.rpc('payment_access'),supabase!.rpc('staff_access'),supabase!.rpc('current_branch'),supabase!.rpc('reports_access')]);
       if (cancelled) return;
       const branch=branchAccess.error?null:branchAccess.data;
       if(branch!==currentBranch){
@@ -179,11 +182,12 @@ export function useWorkspace() {
         setStaffUnlocked(false);
         setDb(current => current.staff.some(person=>person.id!==user) ? {...current,staff:current.staff.filter(person=>person.id===user)} : current);
       }
+      if (reportsAccess.error || reportsAccess.data !== true) setReportsUnlocked(false);
     };
     const timer = setInterval(() => void check(), 60000);
     window.addEventListener('focus', check);
     return () => { cancelled = true; clearInterval(timer); window.removeEventListener('focus', check); };
   }, [user,currentBranch,refresh]);
 
-  return { db, setDb, user, role, ready, error, refresh, paymentUnlocked, staffUnlocked, currentBranch, ensureDetails, sectionError, pageReady:[...workspaceTables(section)].every(key=>loadedKeys.has(key)) };
+  return { db, setDb, user, role, ready, error, refresh, paymentUnlocked, reportsUnlocked, staffUnlocked, currentBranch, ensureDetails, sectionError, pageReady:[...workspaceTables(section)].every(key=>loadedKeys.has(key)) };
 }

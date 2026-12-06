@@ -51,7 +51,7 @@ test('daily reconciliation totals, requests and manager permissions work for bot
   result=await report();assert.equal(result.requests.length,1);
   await pg.query(`select public.record_full_refund('cash','Customer refunded in cash')`);
   result=await report();assert.equal(result.cash,0);assert.equal(result.collected,90);assert.equal(result.voided[0].status,'Refunded');assert.equal(result.requests.length,0);
-  assert.equal((await pg.query(`select status from payment_requests`)).rows[0].status,'Resolved');
+  assert.equal((await pg.query<{status:string}>(`select status from payment_requests`)).rows[0].status,'Resolved');
   await pg.query(`select public.void_payment('bank','Wrong payment')`);result=await report();assert.equal(result.bank,0);assert.equal(result.collected,70);
   await pg.exec(`reset role;update private.receipt_counters set last_number=last_number+1 where branch_id='dd';set role authenticated;`);
   result=await report();assert.equal(result.missing_receipt_count,1);assert.deepEqual(result.number_gaps,[{first:5,last:5}]);

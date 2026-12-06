@@ -58,7 +58,7 @@ export function createInvoicePdf(invoice: InvoiceData, fonts: InvoiceFonts) {
  doc.setFont('GoogleSans', 'bold'); doc.setTextColor(ink); doc.setFontSize(15);
  doc.text(invoiceMoney(invoice.amount), 185, y + 11, { align: 'right' });
  y += 23;
- for (const [label, value] of [['PAYMENT REFERENCE', invoice.reference], ['NOTES', invoice.notes]]) {
+ for (const [label, value] of [['PAYMENT BREAKDOWN', invoice.split], ['PAYMENT REFERENCE', invoice.reference], ['NOTES', invoice.notes]]) {
   if (!value) continue;
   ensureSpace(22);
   y = text(label, 20, y, 8, true, muted) + 3;

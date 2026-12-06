@@ -2,8 +2,9 @@ import type { Plan } from '@/types';
 import type { MembershipSelection } from '@/lib/memberships';
 import { membershipExpiry, money, today } from '@/lib/utils';
 import { durationPrice, sumMoney } from '@/lib/money';
+import { SplitPaymentFields } from './split-payment-fields';
 
-export function MembershipChoices({plans,value,onChange,disabled=false}:{plans:Plan[];value:MembershipSelection[];onChange:(value:MembershipSelection[])=>void;disabled?:boolean}){
+export function MembershipChoices({plans,value,onChange,disabled=false,split=false}:{plans:Plan[];value:MembershipSelection[];onChange:(value:MembershipSelection[])=>void;disabled?:boolean;split?:boolean}){
  let total:string;
  try {total=money(sumMoney(value.map(row=>row.amount)));} catch {total='Check amounts (maximum 2 decimals)';}
  function update(planId:string,change:Partial<MembershipSelection>){onChange(value.map(row=>row.planId===planId?{...row,...change}:row))}
@@ -14,6 +15,7 @@ export function MembershipChoices({plans,value,onChange,disabled=false}:{plans:P
    <label className="field">Start date<input type="date" min={today()} value={row.start} onChange={e=>update(plan.id,{start:e.target.value})} required/></label>
    <label className="field">Duration (months)<input type="number" min="1" step="1" value={Number.isNaN(row.months)?'':row.months} onChange={e=>{const months=e.target.valueAsNumber;let amount=NaN;try{amount=durationPrice(plan.price,plan.months,months)}catch{}update(plan.id,{months,amount})}} required/></label>
    <label className="field">Amount collected (RM)<input type="number" min="0" step="0.01" value={Number.isNaN(row.amount)?'':row.amount} onChange={e=>update(plan.id,{amount:e.target.valueAsNumber})} required/></label>
+   {split&&row.amount>0&&<SplitPaymentFields cash={row.cash||''} online={row.online||''} onCashChange={cash=>update(plan.id,{cash})} onOnlineChange={online=>update(plan.id,{online})}/>}
   </div>{row.start&&Number.isInteger(row.months)&&row.months>0&&<p className="renewal-preview">Expires {membershipExpiry(row.start,row.months)}</p>}</div>}
  </div>})}
  {!plans.length&&<p className="error">Create an active plan for this branch before registering a membership.</p>}

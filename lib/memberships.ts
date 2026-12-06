@@ -1,8 +1,9 @@
 import type { Database, Membership } from '@/types';
 import { membershipExpiry, current, today, uid } from './utils';
 import { toCents } from './money';
+import { splitPaymentDetails } from './payment-methods';
 
-export interface MembershipSelection { planId: string; start: string; months: number; amount: number }
+export interface MembershipSelection { planId: string; start: string; months: number; amount: number; cash?: string; online?: string }
 
 export function addMembershipSelections(db: Database, memberId: string, selections: MembershipSelection[], method: string, paymentStatus: string, reference = ''): Database {
  if(!selections.length)throw Error('Choose at least one gym or class membership');
@@ -12,7 +13,10 @@ export function addMembershipSelections(db: Database, memberId: string, selectio
   toCents(choice.amount);
   const result=addPlanMembership(next,memberId,choice.planId,choice.start,choice.months);
   next=result.db;
-  if(choice.amount>0)next={...next,payments:[...next.payments,{id:uid(),memberId,membershipId:result.membership.id,amount:choice.amount,date:today(),method,reference,notes:'Class membership',status:paymentStatus}]};
+  if(choice.amount>0){
+   const paymentDetails=splitPaymentDetails(method,paymentStatus,choice.amount,reference,choice.cash||'',choice.online||'');
+   next={...next,payments:[...next.payments,{id:uid(),memberId,membershipId:result.membership.id,amount:choice.amount,date:today(),method,...paymentDetails,notes:'Class membership',status:paymentStatus}]};
+  }
  }
  return next;
 }

@@ -16,3 +16,9 @@ export function reportPayments(db:Database,filters:ReportFilters):Payment[] {
 export function collectedTotal(payments:Payment[]):number {
  return sumMoney(payments.filter(payment=>['Paid','Partial'].includes(payment.status)).map(payment=>payment.amount));
 }
+
+export function paymentSummary(payments:Payment[]) {
+ const members=collectedTotal(payments.filter(payment=>payment.memberId));
+ const walkIns=collectedTotal(payments.filter(payment=>!payment.memberId));
+ return {members,walkIns,total:sumMoney([members,walkIns])};
+}

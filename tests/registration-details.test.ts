@@ -13,7 +13,7 @@ test('QR review preserves all personal fields and long values in labeled, wrappi
  for(const text of [request.email,request.phone,request.address,request.emergencyPhone,request.notes])assert.ok(html.includes(text));
  assert.match(html,/<dt>Date of birth<\/dt><dd>—<\/dd>/);
  assert.match(html,/class="detail-full"><dt>Address/);
- assert.match(html,/class="detail-full"><dt>Notes/);
+ assert.match(html,/class="detail-full"><dt>Notes or Remarks/);
 });
 test('QR review safely renders submitted text as text',()=>{
  const html=renderToStaticMarkup(React.createElement(RegistrationDetails,{request:{...request,notes:'<script>alert(1)</script>'}}));
@@ -24,4 +24,14 @@ test('QR review shows the uploaded member photo',()=>{
  const html=renderToStaticMarkup(React.createElement(RegistrationDetails,{request:{...request,photo}}));
  assert.ok(html.includes(`src="${photo}"`));
  assert.ok(html.includes('alt="Photo of Member"'));
+});
+test('QR review shows the submitted signature and its medication and surgery answers',()=>{
+ const html=renderToStaticMarkup(React.createElement(RegistrationDetails,{request:{
+  ...request, signature: [[[20,30],[50,75]]],
+  formAnswers: {age:20,relationshipStatus:'',health:{},healthDetails:'',referral:'Google',referralOther:'',medication:'Yes',medicationDetails:'Medication A',surgery:'No'},
+ }}));
+ assert.match(html, /aria-label="Signature of Member"/);
+ assert.match(html, /points="20,30 50,75"/);
+ assert.match(html, /<dt>Medication list<\/dt><dd>Medication A<\/dd>/);
+ assert.match(html, /<dt>Have you had any surgery or operation\?<\/dt><dd>No<\/dd>/);
 });
